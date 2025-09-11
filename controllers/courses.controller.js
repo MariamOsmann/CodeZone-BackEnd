@@ -1,45 +1,54 @@
- 
-let {courses}=require('../data/courses'); 
 const {validationResult}=require('express-validator');
+const Courses = require('../models/course.model.js')
 
-const getAlltCourses=(req,res)=>{
-    res.json(courses)
+
+const getAlltCourses= async(req,res)=>{
+    const courses=await Courses.find();
+    console.log(courses)
+    res.json(courses);
 }
-const getCourse =(req,res)=>{
-    const courseId = req.params.id;
-    const course= courses.find((course)=>course.id==courseId);
-    if(!course){
-        res.status(404).json({msg:"Course not Found"})
+
+const getCourse =async (req,res)=>{
+    try{
+        const course=await Courses.findById(req.params.courseId)
+        if(!course){
+         return res.status(404).json({msg:"Course not Found"})
+        }
+       return res.json(course);
     }
-    res.json(course);
+    catch(error){
+        res.status(400).json({msg:"Course not Found"})
+    }
+     
 }
 
-const addCourse=(req,res)=>{
+const addCourse=async (req,res)=>{
     const error=validationResult(req);
     if(!error.isEmpty()){
        return res.status(400).json({errors : error.array()})
     }
-    courses.push({id: courses.length+1 , ...req.body})
-    res.json(courses);
+    const newCourse = new Courses(req.body);
+    await newCourse.save();
+    res.json(newCourse)
+    
+
 }
 
-const editCourse=(req,res)=>{
-
-    const courseId= +req.params.courseId;
-    let course=courses.find((course)=> course.id===courseId);
-    if(!courseId){
-        return res.status(400).json({msg:'Not Found'})
+const editCourse=async(req,res)=>{
+    const courseId= req.params.courseId;
+    try {
+        const updatedCourse = await Courses.updateOne({_id:courseId}, { $set: { ...req.body } })
+        return res.json(updatedCourse);
     }
-    course={...course,...req.body};
-    res.status(200).json(course);
-
+    catch(error){
+        return res.status(400).json({success:false,message:message.error});
+    }
 }
 
-const deleteCourse=(req,res)=>{
-    const courseId = + req.params.courseId;
-    courses= courses.filter((course)=>course.id!==courseId)
+const deleteCourse=async(req,res)=>{
+    const data = await Courses.deleteOne({_id:req.params.courseId});
 
-    res.status(200).json({msg:"Success"})
+    res.status(200).json({msg:data})
 }
 module.exports={
     getAlltCourses,
