@@ -1,57 +1,62 @@
-const {validationResult}=require('express-validator');
+const {validationResult}= require('express-validator');
 const Courses = require('../models/course.model.js')
+const httpServerText = require ('../utils/httpServerText.js');
+const asyncWrapper = require('../middleWares/asyncWrapper.js');
+const appError = require('../utils/appError.js');
 
-
-const getAlltCourses= async(req,res)=>{
-    const courses=await Courses.find();
+  
+const getAllCourses= async(req,res)=>{
+    //Pagination
+    const query = req.query;
+    const limit = query.limit || 10 ;
+    const page = query.page || 1;
+    const skip = (page - 1) * limit;
+    
+    const courses=await Courses.find({},{"__v":false}).limit(limit).skip(skip);
     console.log(courses)
-    res.json(courses);
+    res.json({status: httpServerText.SUCCESS ,data:{courses}});
 }
 
-const getCourse =async (req,res)=>{
-    try{
-        const course=await Courses.findById(req.params.courseId)
+const getCourse = asyncWrapper(
+    async (req,res,next)=>{
+        const course= await Courses.findById(req.params.courseId)
         if(!course){
-         return res.status(404).json({msg:"Course not Found"})
+            const error=appError.create('not found course',404,httpServerText.FAIL);
+            return next(error);
         }
-       return res.json(course);
-    }
-    catch(error){
-        res.status(400).json({msg:"Course not Found"})
-    }
-     
-}
+       return res.json({status: httpServerText.SUCCESS,data:{course}});    
+})
 
-const addCourse=async (req,res)=>{
-    const error=validationResult(req);
-    if(!error.isEmpty()){
-       return res.status(400).json({errors : error.array()})
+const addCourse= asyncWrapper(async(req,res,next)=>{
+    const errors=validationResult(req);
+    if(!errors.isEmpty()){
+        const error=appError.create(errors.array(),404,httpServerText.FAIL);
+        return next(error)
     }
     const newCourse = new Courses(req.body);
     await newCourse.save();
-    res.json(newCourse)
-    
+    res.json({status: httpServerText.SUCCESS , data:{newCourse}})    
 
-}
+})
 
-const editCourse=async(req,res)=>{
+const editCourse=asyncWrapper(async(req,res)=>{
     const courseId= req.params.courseId;
-    try {
         const updatedCourse = await Courses.updateOne({_id:courseId}, { $set: { ...req.body } })
-        return res.json(updatedCourse);
-    }
-    catch(error){
-        return res.status(400).json({success:false,message:message.error});
-    }
-}
+        return res.status(200).json({status:httpServerText.SUCCESS,data:{updatedCourse}});
+    
+})
 
-const deleteCourse=async(req,res)=>{
-    const data = await Courses.deleteOne({_id:req.params.courseId});
+const deleteCourse=asyncWrapper(async(req,res)=>{
+    const result = await Courses.deleteOne({ _id: req.params.courseId });
+    if (result.deletedCount === 0) {
+      const error = appError.create("Course not found", 404, httpServerText.FAIL);
+      return next(error);
+    }
+    
+})
 
-    res.status(200).json({msg:data})
-}
 module.exports={
-    getAlltCourses,
+    getAllCourses,
     getCourse,
     addCourse,
     editCourse,

@@ -7,7 +7,7 @@ const { validationSchema } = require('../middleWares/validationSchema');
 const router=express.Router();
 
 router.route('/').
-get(CoursesController.getAlltCourses)
+get(CoursesController.getAllCourses)
 .post(validationSchema()
 ,CoursesController.addCourse)
 
